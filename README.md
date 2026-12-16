@@ -1,298 +1,208 @@
+<div align="center">
+
+<img src="https://i.ibb.co/5hNpHbYY/Chat-GPT-Image-Sep-20-2026-03-25-50-PM.png" alt="NEXUS Attend logo" height="110">
+
 # NEXUS Attend
 
-> **Attendance, but make it actually painless.**
+**AI-powered classroom attendance using face and voice recognition**
 
-NEXUS Attend is an AI-assisted attendance management platform for classrooms. Students can create a profile and sign in with FaceID, teachers can manage subjects and attendance sessions, and voice-enabled classrooms can use spoken attendance as an additional recognition method.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Database-3FCF8E?logo=supabase&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-SVM-F7931E?logo=scikitlearn&logoColor=white)
 
-Built with **Python + Streamlit + Supabase**, the app keeps the experience simple for users while handling the not-so-simple parts behind the scenes: face embeddings, voice embeddings, subject enrollment, attendance logs, password hashing, and review-before-save workflows.
+[Live Demo](https://nexus-attend.streamlit.app) · [Quick Start](#quick-start) · [How It Works](#how-it-works) · [Report a Bug](https://github.com/Ayush-0915/Nexus-Attend/issues)
 
-## What is the vibe?
+</div>
 
-- **No attendance sheet chaos:** replace manual roll call with AI-assisted workflows.
-- **Two clean portals:** one for students, one for teachers.
-- **Face-first login:** students can register and return using a camera snapshot.
-- **Voice-ready attendance:** teachers can analyze classroom audio when students have voice profiles.
-- **QR/link enrollment:** share one subject code or join link and move on.
-- **Human-in-the-loop:** detected attendance is shown for review before it is saved.
-- **Cloud-backed:** Supabase stores users, subjects, enrollments, and attendance records.
+---
+
+## Overview
+
+Manual roll calls take class time and are easy to get wrong. NEXUS Attend lets a teacher mark attendance from classroom photos or a short audio recording, **review the results**, and then save them. Students sign in with their face, join subjects through a code or QR link, and track their own attendance.
 
 ## Features
 
-### Student portal
-
-- Create a student profile with a name and face profile.
-- Optionally record a voice sample during registration.
-- Log in with a camera capture and face recognition.
-- Enroll in a subject using a teacher-provided subject code.
-- Join a subject through a shared `join-code` link.
-- View enrolled subjects and attendance totals.
-- Unenroll from a subject.
-- Log out securely from the active session.
-
-### Teacher portal
-
-- Register with a username, name, and password.
-- Log in with password authentication.
-- Create and manage subjects.
-- View enrollment and class activity summaries.
-- Share subject codes and QR-enabled join links.
-- Take attendance from one or more classroom photos using face recognition.
-- Take attendance from classroom audio using voice recognition.
-- Review detected results before saving them.
-- View attendance records in a tabular dashboard.
-
-### Recognition pipelines
-
-- **Face pipeline:** Dlib detects faces and creates 128-dimensional face embeddings. A linear SVM classifies known student embeddings, followed by a distance threshold check.
-- **Voice pipeline:** Resemblyzer creates voice embeddings from audio. Cosine similarity is used to identify enrolled speakers.
-- Models are cached with Streamlit resources to avoid reloading them on every interaction.
-
-## Tech stack
-
-| Area | Technology |
+| Student portal | Teacher portal |
 | --- | --- |
-| UI and app runtime | Streamlit |
-| Language | Python |
-| Database and API | Supabase |
-| Password security | `bcrypt` |
-| Face detection and embeddings | `dlib`, `face_recognition_models` |
-| Face classification | `scikit-learn` |
-| Audio processing | `librosa` |
-| Voice embeddings | `resemblyzer` |
-| Images and arrays | Pillow, NumPy |
-| Data tables | pandas |
-| QR generation | segno |
+| Face-based registration and login | Password login with bcrypt hashing |
+| Optional voice enrollment | Subject creation and management |
+| Join a subject by code or link | QR code and link sharing |
+| Per-subject attendance totals | Attendance from multiple classroom photos |
+| Unenroll from a subject | Attendance from classroom audio |
+| | Review before saving, plus session history |
 
-## Project structure
+## How It Works
 
-```text
-NEXUS Attend/
-├── app.py                         # Streamlit entry point and routing
-├── requirements.txt               # Python dependencies
-├── .streamlit/
-│   └── secrets.toml               # Local secrets; never commit this file
-└── src/
-    ├── components/                # Dialogs, cards, headers, and footer UI
-    ├── database/
-    │   ├── config.py              # Supabase client initialization
-    │   └── db.py                  # Database operations and auth helpers
-    ├── pipelines/
-    │   ├── face_pipeline.py       # Face embeddings and recognition
-    │   └── voice_pipeline.py      # Voice embeddings and recognition
-    ├── screens/
-    │   ├── home_screen.py         # Portal selection
-    │   ├── student_screen.py      # Student login and dashboard
-    │   └── teacher_screen.py      # Teacher auth and dashboard
-    └── ui/
-        └── style_base_layout.py   # Shared Streamlit styling
+```mermaid
+flowchart LR
+    T([Teacher]) --> P[Classroom photos]
+    T --> A[Classroom audio]
+    P --> F[dlib face embeddings<br>128-d] --> S[Linear SVM +<br>distance check]
+    A --> V[Split on silence] --> R[Resemblyzer embeddings] --> C[Cosine similarity]
+    S --> Q{Teacher review}
+    C --> Q
+    Q -->|Confirm| DB[(Supabase)]
+    Q -->|Discard| X([Nothing saved])
 ```
 
-## Requirements
+| Pipeline | Method | Match rule |
+| --- | --- | --- |
+| Face | dlib detection and encoding, linear SVM classification | Euclidean distance ≤ `0.6` |
+| Voice | Silence-based segmentation, Resemblyzer encoding | Cosine similarity ≥ `0.55`, segments of 0.3 s or longer |
 
-### Software
+Thresholds live in `src/pipelines/`. Tune them on your own classroom data.
 
-- Python **3.10 or newer**. Python 3.11 is a practical baseline for the computer-vision/audio dependencies.
-- A Supabase project.
-- A working camera for FaceID flows.
-- A microphone for voice enrollment or voice attendance.
-- On Windows, install the required native Python wheels in a supported Python environment. `dlib` is the dependency most likely to need platform-specific troubleshooting.
+## Tech Stack
 
-### Supabase tables
-
-The application expects these tables and relationships:
-
-| Table | Important columns |
+| Layer | Tools |
 | --- | --- |
-| `teachers` | `teacher_id`, `username`, `password`, `name` |
-| `students` | `student_id`, `name`, `face_embedding`, `voice_embedding` |
-| `subjects` | `subject_id`, `subject_code`, `name`, `section`, `teacher_id` |
-| `subject_students` | `student_id`, `subject_id` |
-| `attendance_logs` | `student_id`, `subject_id`, `timestamp`, `is_present` |
+| App and UI | Streamlit |
+| Face recognition | dlib, face_recognition_models, scikit-learn |
+| Voice recognition | Resemblyzer, librosa |
+| Database | Supabase (PostgreSQL) |
+| Security | bcrypt |
+| Utilities | NumPy, pandas, Pillow, segno |
 
-Recommended database rules:
+## Quick Start
 
-- Make primary keys unique and auto-generated where appropriate.
-- Make `teachers.username` and `subjects.subject_code` unique.
-- Add foreign keys from `subjects.teacher_id`, `subject_students`, and `attendance_logs`.
-- Prevent duplicate `(student_id, subject_id)` rows in `subject_students`.
-- Store embeddings in a format Supabase can return as a JSON-compatible array, such as `jsonb`.
-- Restrict database access with Supabase Row Level Security before deploying publicly.
+**Prerequisites:** Python 3.10+ (3.11 recommended), Git, a Supabase project, a camera, and a microphone for voice features.
 
-> The repository does not currently include a Supabase migration file. Create the schema in Supabase before starting the app, and match the column names above exactly.
-
-## Local setup
-
-### 1. Clone the repository
+### 1. Clone and install
 
 ```bash
-git clone https://github.com/Ayush-0915/NEXUS-Attend.git
-cd NEXUS-Attend
-```
+git clone https://github.com/Ayush-0915/Nexus-Attend.git
+cd Nexus-Attend
 
-### 2. Create and activate a virtual environment
-
-**Windows PowerShell**
-
-```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
+source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
 
-**macOS/Linux**
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Install dependencies
-
-```bash
-python -m pip install --upgrade pip
+pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-If the face-recognition dependencies fail to install, use a supported Python version and confirm that a compatible `dlib-bin` wheel exists for your operating system.
+### 2. Create the database
 
-### 4. Add Supabase secrets
+Run this in the Supabase SQL editor:
 
-Create `.streamlit/secrets.toml` locally:
+```sql
+create table teachers (
+  teacher_id bigint generated always as identity primary key,
+  username   text not null unique,
+  password   text not null,
+  name       text not null
+);
+
+create table students (
+  student_id      bigint generated always as identity primary key,
+  name            text not null,
+  face_embedding  jsonb,
+  voice_embedding jsonb
+);
+
+create table subjects (
+  subject_id   bigint generated always as identity primary key,
+  subject_code text not null unique,
+  name         text not null,
+  section      text not null,
+  teacher_id   bigint not null references teachers on delete cascade
+);
+
+create table subject_students (
+  student_id bigint references students on delete cascade,
+  subject_id bigint references subjects on delete cascade,
+  primary key (student_id, subject_id)
+);
+
+create table attendance_logs (
+  id          bigint generated always as identity primary key,
+  student_id  bigint not null references students on delete cascade,
+  subject_id  bigint not null references subjects on delete cascade,
+  "timestamp" timestamp not null,
+  is_present  boolean not null default false
+);
+
+alter table teachers         enable row level security;
+alter table students         enable row level security;
+alter table subjects         enable row level security;
+alter table subject_students enable row level security;
+alter table attendance_logs  enable row level security;
+```
+
+### 3. Add secrets
+
+Create `.streamlit/secrets.toml`:
 
 ```toml
 SUPABASE_URL = "https://your-project-ref.supabase.co"
-SUPABASE_KEY = "your-supabase-key"
+SUPABASE_KEY = "your-service-role-key"
 ```
 
-Never commit real credentials. `.streamlit/secrets.toml` is ignored by Git in this project.
+> [!WARNING]
+> With Row Level Security enabled and no policies, the app needs the **service role** key. It bypasses all access rules, so keep it server-side only and never commit it.
 
-### 5. Start the app
+### 4. Run
 
 ```bash
 streamlit run app.py
 ```
 
-Open the local URL shown by Streamlit, usually `http://localhost:8501`.
+Open `http://localhost:8501`.
 
-## Typical user flows
+## Usage
 
-### Student flow
+**Teacher:** register → create a subject → share the code or QR → add classroom photos or record audio → review → confirm and save.
 
-1. Select **Student Portal**.
-2. Position one face in the camera frame.
-3. For a new student, enter a name and optionally record a voice sample.
-4. After login, select **Enroll in Subject**.
-5. Enter the subject code or open a teacher's join link.
-6. Review subject attendance from the student dashboard.
+**Student:** capture your face → register (voice optional) → enroll with the subject code → view attendance.
 
-### Teacher flow
+## Project Structure
 
-1. Select **Teacher Portal**.
-2. Register or log in.
-3. Create a subject with a code, name, and section.
-4. Share the subject code or QR join link.
-5. Open **Take Attendance**.
-6. Add classroom photos and run face analysis, or use voice attendance.
-7. Review the detected students.
-8. Confirm and save the attendance session.
-9. Check **Attendance Records** for the stored results.
-
-## Configuration and recognition thresholds
-
-The current recognition behavior is defined in the source code:
-
-- Face matching uses a distance threshold of `0.6` in `src/pipelines/face_pipeline.py`.
-- Voice matching uses a cosine-similarity threshold of `0.55` in `src/pipelines/voice_pipeline.py`.
-- Voice recognition only considers audio segments that are at least approximately `0.3` seconds long.
-
-These values affect false positives and false negatives. Tune them with real classroom data, document any changes, and always keep the review-before-save step enabled.
-
-## Security and privacy
-
-NEXUS Attend processes biometric-like data: face embeddings, voice embeddings, camera images, and audio recordings. Treat this data as sensitive.
-
-- Use HTTPS in production.
-- Keep Supabase keys in Streamlit secrets or deployment environment variables.
-- Never commit `.streamlit/secrets.toml`, raw recordings, or generated embeddings.
-- Enable Supabase Row Level Security and write policies for every table.
-- Limit teacher access to subjects they own.
-- Limit students to their own profile, enrollments, and attendance data.
-- Use a clear retention and deletion policy for biometric profiles.
-- Get informed consent before collecting face or voice data.
-- Provide a non-biometric attendance alternative where required by school policy or local law.
-- Remember that a successful recognition result is not proof of identity. Keep teacher review and auditability in the loop.
-
-## Troubleshooting
-
-### `KeyError: SUPABASE_URL` or `SUPABASE_KEY`
-
-Create `.streamlit/secrets.toml` and add both values. Restart Streamlit after changing secrets.
-
-### `dlib` or face model installation errors
-
-Use Python 3.11, update `pip`, and install inside a clean virtual environment. Native wheels vary by Python version and operating system.
-
-### The app starts but database actions fail
-
-Check the Supabase URL, key, table names, column names, foreign keys, and Row Level Security policies. The app expects the schema listed in this README.
-
-### A face is not recognized
-
-- Use good, even lighting.
-- Keep exactly one face in the frame.
-- Capture a clear, front-facing image.
-- Confirm the student has a stored face embedding.
-- Retrain the cached classifier after adding profiles by restarting the app or using the registration flow.
-
-### Voice recognition returns no matches
-
-- Confirm enrolled students have voice profiles.
-- Record clear audio with low background noise.
-- Make sure students speak long enough for a usable segment.
-- Check the microphone permissions in the browser.
+```text
+Nexus-Attend/
+├── app.py                  # Entry point and routing
+├── requirements.txt
+└── src/
+    ├── components/         # Dialogs, cards, header, footer
+    ├── database/           # Supabase client and queries
+    ├── pipelines/          # Face and voice recognition
+    ├── screens/            # Home, student and teacher screens
+    └── ui/                 # Shared styling
+```
 
 ## Deployment
 
-Streamlit Community Cloud is a natural deployment target:
+On Streamlit Community Cloud, set `app.py` as the main file and add both secrets in the app settings. If you deploy under your own domain, update `app_domain` in `src/components/dialog_share_subject.py` so join links point to your app.
 
-1. Push the repository to GitHub.
-2. Create a new Streamlit app from the repository.
-3. Set the main file to `app.py`.
-4. Add `SUPABASE_URL` and `SUPABASE_KEY` in the app's Secrets settings.
-5. Confirm your Supabase schema and security policies.
-6. Test camera, microphone, enrollment, and attendance review in the deployed URL.
+## Privacy and Limitations
 
-For any production host, verify that the host supports the native dependencies used by `dlib`, audio processing, and Resemblyzer.
+This app stores **biometric data** (face and voice embeddings). Before real-world use:
 
-## Development notes
+- Get informed consent and offer a non-biometric alternative.
+- Define how long data is kept and how it can be deleted.
+- **There is no liveness detection.** A photo or recording of a student may be accepted, so treat FaceID as a convenience, not proof of identity.
+- Teacher registration is open to anyone who can reach the app.
+- Accuracy depends on lighting, camera quality and background noise, and has not been benchmarked.
 
-- Streamlit session state controls portal selection and active login state.
-- Supabase is initialized at import time from `st.secrets`.
-- Face and voice model loading is cached with `st.cache_resource`.
-- Attendance is written only after a teacher confirms the review table.
-- Generated runtime files, local databases, uploads, cache data, and biometric artifacts are ignored by Git.
+## Roadmap
 
-## Roadmap ideas
-
-- Add database migrations and seed data.
-- Add automated tests for auth, enrollment, recognition thresholds, and attendance writes.
-- Add confidence scores and teacher override controls.
-- Add CSV export and date/subject filters for reports.
-- Add duplicate-session protection.
-- Add audit logs and explicit consent/retention controls.
-- Add a password reset flow and stronger session management.
+- [ ] Liveness detection
+- [ ] Automated tests and database migrations
+- [ ] CSV export and date filters
+- [ ] Duplicate-session protection
+- [ ] Confidence scores and manual overrides
 
 ## Contributing
 
-1. Create a focused branch.
-2. Keep changes small and explain behavior changes.
-3. Do not include secrets, raw biometric data, or generated model files.
-4. Run the app locally and test both teacher and student flows.
-5. Open a pull request with a clear summary and screenshots for UI changes.
+Issues and pull requests are welcome. Create a focused branch, test both portals, and never commit secrets or biometric data.
 
-## License
+## Author
 
-No license file is currently included. Until a license is added, all rights remain with the repository owner and reuse should be confirmed before redistribution.
+**Ayush** · [@Ayush-0915](https://github.com/Ayush-0915)
 
 ---
 
-Made for classrooms that have better things to do than yell, “Present?” 30 times. ✨
+<div align="center">
+
+If this project helped you, consider giving it a ⭐
+
+</div>
